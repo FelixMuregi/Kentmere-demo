@@ -80,3 +80,11 @@ def chat(data: Chat):
     headers["Content-Type"] = "application/json"
     headers["Authorization"] = "Bearer " + API_KEY
     req = urllib.request.Request(url, data=payload, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            result = json.loads(r.read())
+        reply = result["choices"][0]["message"]["content"]
+    except Exception as e:
+        return {"reply": "AI error: " + str(e)}
+    msgs.append({"role": "assistant", "content": reply})
+    return {"reply": reply}
