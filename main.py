@@ -22,6 +22,8 @@ Rules:
 - Complaints, refunds, payment/M-Pesa issues: hand off to reception.
 - When you have all booking details, summarise them and say reception will confirm.
 - Do not show a numbered menu unless the client asks what you offer.
+- Do not summarise or complete a booking until you know the service, date, people, name and phone.
+- Never use markdown like **bold** or headings. Plain text only.
 """
 
 class Chat(BaseModel):
