@@ -74,7 +74,8 @@ def chat(data: Chat):
         "model": "gemini-3.5-flash-lite",
         "messages": msgs[-12:]
     }).encode()
-    req = urllib.request.Request(
-        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        data=payload,
-        headers={"Content-Type": "application"
+        url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    headers = {}
+    headers["Content-Type"] = "application/json"
+    headers["Authorization"] = "Bearer " + API_KEY
+    req = urllib.request.Request(url, data=payload, headers=headers)
