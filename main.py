@@ -77,4 +77,4 @@ def chat(data: Chat):
     req = urllib.request.Request(
         "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         data=payload,
-        headers={"Content-Type": "application
+        headers={"Content-Type": "application"
