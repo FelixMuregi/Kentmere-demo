@@ -1,19 +1,28 @@
+import os, json, urllib.request
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 app = FastAPI()
-sessions = {}
+history = {}
+API_KEY = os.environ.get("GEMINI_API_KEY", "")
 
-FLOWS = {
-    "1": ("Stay / Rooms", ["Check-in date?", "How many guests?", "Your name?", "Your phone number?"]),
-    "2": ("Dining / Mbuzi Package", ["What date?", "How many people?", "Your name?", "Your phone number?"]),
-    "3": ("Activities", ["Which activity: zipline, horse riding, archery, spa or pool?",
-                         "What date and time?", "How many people?", "Your name?", "Your phone number?"]),
-    "4": ("Event Booking", ["Event type?", "What date?", "How many guests?", "Your name?", "Your phone number?"]),
-}
-HANDOFF = ["complaint", "refund", "discount", "mpesa", "m-pesa", "manager"]
-MENU = "Karibu Kentmere Club (DEMO). Reply:\n1 Stay\n2 Dining / Mbuzi\n3 Activities\n4 Event\n5 Reception"
+SYSTEM = """You are the Kentmere Club assistant (DEMO) in Tigoni, Boma Road.
+Kentmere offers: luxury stays/rooms, restaurant and nyama choma / mbuzi packages,
+spa, heated pool, ziplining, archery, horse riding, grounds for weddings,
+birthdays and corporate events. It has heritage since 1922.
+
+Rules:
+- Reply in the client's language: English, Kiswahili or Sheng. Be warm and brief.
+- NEVER invent prices, availability, discounts or opening hours.
+  Say reception will confirm exact price and availability.
+- For any booking, naturally collect: what they want, date, number of people,
+  name, and phone number. Ask only one or two things at a time.
+- If they already gave details, do not ask again.
+- Complaints, refunds, payment/M-Pesa issues: hand off to reception.
+- When you have all booking details, summarise them and say reception will confirm.
+- Do not show a numbered menu unless the client asks what you offer.
+"""
 
 class Chat(BaseModel):
     session_id: str
@@ -42,38 +51,30 @@ def home():
       function add(t,c){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;}
       async function send(){
         const box=document.getElementById('text'); const m=box.value.trim(); if(!m)return;
-        add(m,'me'); box.value='';
+        add(m,'me'); box.value=''; add('Typing...','bot');
         const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({session_id:sid,message:m})});
-        const data=await r.json(); add(data.reply,'bot');
+        const data=await r.json(); chat.lastChild.textContent=data.reply;
       }
-      add('Karibu Kentmere Club (DEMO). Reply:\\n1 Stay\\n2 Dining / Mbuzi\\n3 Activities\\n4 Event\\n5 Reception','bot');
+      add('Jambo, karibu Kentmere Club. How can I help you today?','bot');
     </script>
     """
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "ai_key_found": bool(API_KEY)}
 
 @app.post("/chat")
 def chat(data: Chat):
-    msg = data.message.strip()
-    state = sessions.get(data.session_id)
-    if any(word in msg.lower() for word in HANDOFF) or msg == "5":
-        sessions.pop(data.session_id, None)
-        return {"reply": "Let me connect you to reception. They will confirm before any payment."}
-    if state is None:
-        if msg not in FLOWS:
-            if "price" in msg.lower() or "bei" in msg.lower():
-                return {"reply": "Reception confirms exact prices by date and group size.\n\n" + MENU}
-            return {"reply": MENU}
-        service, questions = FLOWS[msg]
-        sessions[data.session_id] = {"service": service, "questions": questions, "step": 0, "answers": []}
-        return {"reply": questions[0]}
-    state["answers"].append(msg)
-    state["step"] += 1
-    if state["step"] < len(state["questions"]):
-        return {"reply": state["questions"][state["step"]]}
-    print("NEW LEAD:", state["service"], state["answers"], flush=True)
-    sessions.pop(data.session_id, None)
-    return {"reply": f"Asante. Your {state['service']} enquiry is sent to reception for confirmation."}
+    if not API_KEY:
+        return {"reply": "AI key not found in Render. Check Environment variable name is exactly GEMINI_API_KEY"}
+    msgs = history.setdefault(data.session_id, [{"role": "system", "content": SYSTEM}])
+    msgs.append({"role": "user", "content": data.message})
+    payload = json.dumps({
+        "model": "gemini-3.5-flash-lite",
+        "messages": msgs[-12:]
+    }).encode()
+    req = urllib.request.Request(
+        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        data=payload,
+        headers={"Content-Type": "application
